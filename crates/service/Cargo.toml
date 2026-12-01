@@ -7,7 +7,7 @@ version.workspace = true
 [dependencies]
 anyhow.workspace = true
 axum = { version = "0.8", features = ["macros"] }
-chrono.workspace = true
+jiff.workspace = true
 dirs = "5.0"
 local-refactor-core = { path = "../core" }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream"] }

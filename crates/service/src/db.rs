@@ -1,6 +1,6 @@
 use crate::{RunCreateRequest, RunKind};
 use anyhow::{anyhow, Result};
-use chrono::Utc;
+use jiff::Timestamp;
 use local_refactor_core::{
     conventions::{ConventionSettings, PartialConventionSettings},
     coverage::{BehaviorClaim, CoverageEvidenceItem},
@@ -201,7 +201,7 @@ impl Database {
             return Ok(existing);
         }
 
-        let now = Utc::now().to_rfc3339();
+        let now = Timestamp::now().to_string();
         self.conn()?.execute(
             r#"
             INSERT INTO repositories (id, label, root_path, created_at, updated_at)
@@ -249,7 +249,7 @@ impl Database {
     ) -> Result<Option<RepositoryRecord>> {
         let updated = self.conn()?.execute(
             "UPDATE repositories SET label = ?1, updated_at = ?2 WHERE id = ?3",
-            params![label, Utc::now().to_rfc3339(), id],
+            params![label, Timestamp::now().to_string(), id],
         )?;
         if updated == 0 {
             return Ok(None);
@@ -312,7 +312,7 @@ impl Database {
             params![
                 repository_id,
                 serde_json::to_string(override_settings)?,
-                Utc::now().to_rfc3339()
+                Timestamp::now().to_string()
             ],
         )?;
         Ok(Some(override_settings.clone()))
@@ -334,7 +334,7 @@ impl Database {
     }
 
     pub fn insert_run(&self, id: &str, request: &RunCreateRequest) -> Result<()> {
-        let now = Utc::now().to_rfc3339();
+        let now = Timestamp::now().to_string();
         let target_path = request
             .target_path
             .as_deref()
@@ -384,7 +384,7 @@ impl Database {
     }
 
     pub fn update_status(&self, id: &str, status: &str) -> Result<()> {
-        let now = Utc::now().to_rfc3339();
+        let now = Timestamp::now().to_string();
         self.conn()?.execute(
             "UPDATE runs SET status = ?1, updated_at = ?2 WHERE id = ?3",
             params![status, now, id],
@@ -395,7 +395,7 @@ impl Database {
     pub fn set_validation_output(&self, id: &str, output: &str) -> Result<()> {
         self.conn()?.execute(
             "UPDATE runs SET validation_output = ?1, updated_at = ?2 WHERE id = ?3",
-            params![output, Utc::now().to_rfc3339(), id],
+            params![output, Timestamp::now().to_string(), id],
         )?;
         Ok(())
     }
@@ -403,7 +403,7 @@ impl Database {
     pub fn set_error(&self, id: &str, error: &str) -> Result<()> {
         self.conn()?.execute(
             "UPDATE runs SET error = ?1, updated_at = ?2 WHERE id = ?3",
-            params![error, Utc::now().to_rfc3339(), id],
+            params![error, Timestamp::now().to_string(), id],
         )?;
         Ok(())
     }
@@ -411,7 +411,11 @@ impl Database {
     pub fn set_run_metrics(&self, id: &str, metrics: &RunMetrics) -> Result<()> {
         self.conn()?.execute(
             "UPDATE runs SET metrics_json = ?1, updated_at = ?2 WHERE id = ?3",
-            params![serde_json::to_string(metrics)?, Utc::now().to_rfc3339(), id],
+            params![
+                serde_json::to_string(metrics)?,
+                Timestamp::now().to_string(),
+                id
+            ],
         )?;
         Ok(())
     }
@@ -419,7 +423,11 @@ impl Database {
     pub fn set_behavior_claims(&self, id: &str, claims: &[BehaviorClaim]) -> Result<()> {
         self.conn()?.execute(
             "UPDATE runs SET behavior_claims_json = ?1, updated_at = ?2 WHERE id = ?3",
-            params![serde_json::to_string(claims)?, Utc::now().to_rfc3339(), id],
+            params![
+                serde_json::to_string(claims)?,
+                Timestamp::now().to_string(),
+                id
+            ],
         )?;
         Ok(())
     }
@@ -544,7 +552,7 @@ impl Database {
     }
 
     pub fn append_event(&self, run_id: &str, message: &str) -> Result<RunEvent> {
-        let timestamp = Utc::now().to_rfc3339();
+        let timestamp = Timestamp::now().to_string();
         let conn = self.conn()?;
         conn.execute(
             "INSERT INTO events (run_id, timestamp, message) VALUES (?1, ?2, ?3)",
