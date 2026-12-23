@@ -138,7 +138,7 @@ The product is not a generic coding agent. It does not own feature stories, bug 
 ## Architecture
 
 - The Rust workspace contains `local-refactor-core` for policy and planning concepts and `local-refactor-service` for HTTP orchestration, persistence, filesystem operations, validation, and rollback.
-- The service listens on `127.0.0.1:7373` by default and stores Run history and the Patch Journal in SQLite.
+- The service listens on `127.0.0.1:7373` by default (`LOCAL_REFACTOR_ADDR` or `LOCAL_REFACTOR_PORT` change it, also for the web dev server) and stores Run history and the Patch Journal in SQLite.
 - `workers/typescript-analyzer/` is a Bun TypeScript worker for TypeScript-aware analysis and deterministic transformations.
 - `apps/web/` is a React/Vite browser UI served on `127.0.0.1:5173` during development.
 - Model-planned runs use a local Ollama provider. Deterministic preview/apply and the normal deterministic verification suite do not require Ollama.
