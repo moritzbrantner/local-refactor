@@ -52,7 +52,11 @@ pub(crate) async fn run_job(
     match result {
         Ok(()) => Ok(()),
         Err(error) if error.downcast_ref::<RunCancelled>().is_some() => {
-            let _ = edit_journal::revert_patches(&state.db, &id);
+            if let Err(error) = edit_journal::revert_patches(&state.db, &id) {
+                state
+                    .db
+                    .set_error(&id, &format!("failed to revert patches: {error:#}"))?;
+            }
             transition(&state, &id, RunStatus::Cancelled, "Run cancelled by user")?;
             Ok(())
         }

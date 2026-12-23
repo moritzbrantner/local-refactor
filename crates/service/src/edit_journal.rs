@@ -103,21 +103,28 @@ pub(crate) fn apply_edits(
 pub(crate) fn revert_patches(db: &Database, run_id: &str) -> Result<usize> {
     let patches = db.patches_for_run(run_id)?;
     let count = patches.len();
+    // One file that cannot be restored must not keep the others modified.
+    let mut failures = Vec::new();
     for patch in patches.into_iter().rev() {
         match patch.action {
             PatchAction::Update => {
-                std::fs::write(&patch.file_path, patch.original_content)
-                    .with_context(|| format!("failed to revert {}", patch.file_path))?;
+                if let Err(error) = std::fs::write(&patch.file_path, patch.original_content) {
+                    failures.push(format!("failed to revert {}: {error}", patch.file_path));
+                }
             }
             PatchAction::Create => match std::fs::remove_file(&patch.file_path) {
                 Ok(()) => {}
-                Err(error) if error.kind() == ErrorKind::NotFound => {}
+                // The patch is journaled before the write, so the file may never have existed.
+                Err(error)
+                    if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {}
                 Err(error) => {
-                    return Err(error)
-                        .with_context(|| format!("failed to remove {}", patch.file_path));
+                    failures.push(format!("failed to remove {}: {error}", patch.file_path));
                 }
             },
         }
+    }
+    if !failures.is_empty() {
+        return Err(anyhow!(failures.join("; ")));
     }
     Ok(count)
 }
@@ -360,6 +367,54 @@ mod tests {
 
         assert_eq!(count, 2);
         assert_eq!(std::fs::read_to_string(&sample).unwrap(), "first");
+    }
+
+    #[test]
+    fn reverts_earlier_updates_after_a_create_that_could_not_be_written() {
+        let harness = Harness::new();
+        let sample = harness.path("sample.ts");
+        std::fs::write(&sample, "old").unwrap();
+        apply_edits(
+            &harness.db,
+            "run-1",
+            &harness.policy,
+            vec![
+                update_edit(&sample, "old", "new"),
+                create_edit(&sample.join("nested.ts"), "created"),
+            ],
+        )
+        .unwrap_err();
+        assert_eq!(std::fs::read_to_string(&sample).unwrap(), "new");
+
+        revert_patches(&harness.db, "run-1").unwrap();
+
+        assert_eq!(std::fs::read_to_string(&sample).unwrap(), "old");
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_restored_does_not_stop_the_revert() {
+        let harness = Harness::new();
+        let first = harness.path("first.ts");
+        let second = harness.path("second.ts");
+        std::fs::write(&first, "old").unwrap();
+        std::fs::write(&second, "old").unwrap();
+        apply_edits(
+            &harness.db,
+            "run-1",
+            &harness.policy,
+            vec![
+                update_edit(&first, "old", "new"),
+                update_edit(&second, "old", "new"),
+            ],
+        )
+        .unwrap();
+        std::fs::remove_file(&second).unwrap();
+        std::fs::create_dir(&second).unwrap();
+
+        let error = revert_patches(&harness.db, "run-1").unwrap_err();
+
+        assert!(error.to_string().contains("second.ts"));
+        assert_eq!(std::fs::read_to_string(&first).unwrap(), "old");
     }
 
     #[test]
