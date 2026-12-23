@@ -1,7 +1,6 @@
 use crate::{
     edit_journal, model_provider, patch_plan, repository_tooling, run_intake,
-    run_status::RunStatus, validation,
-    RunCreateRequest, RunKind, RunMetrics, ServiceState,
+    run_status::RunStatus, validation, RunCreateRequest, RunKind, RunMetrics, ServiceState,
 };
 use anyhow::{anyhow, Context, Result};
 use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
@@ -238,7 +237,11 @@ async fn run_coverage_job(
     match result {
         Ok(()) => Ok(()),
         Err(error) if error.downcast_ref::<CoverageRunCancelled>().is_some() => {
-            let _ = edit_journal::revert_patches(&state.db, &id);
+            if let Err(error) = edit_journal::revert_patches(&state.db, &id) {
+                state
+                    .db
+                    .set_error(&id, &format!("failed to revert patches: {error:#}"))?;
+            }
             transition(
                 &state,
                 &id,
