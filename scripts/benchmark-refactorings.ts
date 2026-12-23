@@ -877,6 +877,7 @@ export function buildBenchmarkReport(input: {
   iterations: number;
   models: string[];
   rawSamples: RuleBenchmarkSample[];
+  environment?: BenchmarkReport["environment"];
 }): BenchmarkReport {
   const report: BenchmarkReport = {
     schemaVersion: 1,
@@ -896,7 +897,7 @@ export function buildBenchmarkReport(input: {
       "validation-realistic runs tsc --noEmit from the local TypeScript analyzer dependency.",
       "No benchmark telemetry leaves this machine.",
     ],
-    environment: environmentMetadata(),
+    environment: input.environment ?? environmentMetadata(),
     rawSamples: input.rawSamples,
     summary: summarize(input.rawSamples),
   };
