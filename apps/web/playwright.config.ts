@@ -11,7 +11,7 @@ export default defineConfig({
   webServer: {
     command: "bun run dev:test",
     url: "http://127.0.0.1:4173",
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
   },
   projects: [
     {

@@ -94,6 +94,8 @@ describe("benchmark reports", () => {
       suite: "fixture-smoke",
       iterations: 1,
       models: ["qwen2.5-coder:7b"],
+      // Reading the real environment runs `rustc`, which may first download a toolchain.
+      environment: { platform: "test" },
       rawSamples: [
         {
           model: "qwen2.5-coder:7b",
